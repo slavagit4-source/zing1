@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>DarkMessenger — 6-значный ID</title>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "firebase/app": "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js",
+                "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js",
+                "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js"
+            }
+        }
+    </script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* Тёмная тема (по умолчанию) */
+        body.dark {
+            --bg-primary: #0a0c10;
+            --bg-secondary: #14171c;
+            --bg-tertiary: #1e2229;
+            --bg-card: #1a1d24;
+            --border: #2a2f38;
+            --text-primary: #e8edf2;
+            --text-secondary: #8e95a5;
+            --accent: #6c5ce7;
+            --accent-hover: #5b4bc4;
+            --success: #00b894;
+            --warning: #fdcb6e;
+            --danger: #d63031;
+            --message-me: #6c5ce7;
+            --message-other: #2d3139;
+            --quote-bg: rgba(255,255,255,0.1);
+        }
+
+        /* Светлая тема */
+        body.light {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f0f2f5;
+            --bg-tertiary: #e4e6eb;
+            --bg-card: #ffffff;
+            --border: #d0d5dd;
+            --text-primary: #1a1a2e;
+            --text-secondary: #5a5a72;
+            --accent: #6c5ce7;
+            --accent-hover: #5b4bc4;
+            --success: #00b894;
+            --warning: #fdcb6e;
+            --danger: #d63031;
+            --message-me: #6c5ce7;
+            --message-other: #e4e6eb;
+            --quote-bg: rgba(0,0,0,0.05);
+        }
+
+        body {
+            background: var(--bg-primary);
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: var(--bg-primary);
+        }
+
+        /* Вкладки - адаптированы для телефона */
+        .tabs-container {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .tabs {
+            display: flex;
+            padding: 0 8px;
+            gap: 2px;
+        }
+        .tab {
+            flex: 1;
+            padding: 10px 6px;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 10px 10px 0 0;
+            position: relative;
+            white-space: nowrap;
+        }
+        .tab.active {
+            color: var(--accent);
+        }
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 15%;
+            right: 15%;
+            height: 2px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+        .tab-badge {
+            background: var(--danger);
+            color: white;
+            border-radius: 16px;
+            padding: 2px 6px;
+            font-size: 9px;
+            margin-left: 4px;
+        }
+
+        .tab-content {
+            flex: 1;
+            overflow-y: auto;
+            display: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Поиск - компактный для телефона */
+        .search-bar {
+            padding: 8px 12px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .search-wrapper {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .search-input {
+            flex: 1;
+            padding: 9px 14px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 30px;
+            color: var(--text-primary);
+            font-size: 13px;
+            height: 38px;
+        }
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        .search-btn {
+            background: var(--accent);
+            border: none;
+            padding: 9px 14px;
+            border-radius: 30px;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            height: 38px;
+            white-space: nowrap;
+        }
+        .search-btn:hover {
+            background: var(--accent-hover);
+        }
+
+        /* Списки чатов и групп */
+        .chats-list, .groups-list, .requests-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 6px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .chat-item, .group-item, .request-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            background: var(--bg-card);
+            margin-bottom: 6px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            transition: all 0.2s;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .chat-item {
+            cursor: pointer;
+        }
+        .chat-item:active {
+            transform: scale(0.98);
+        }
+        .chat-avatar {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            border-radius: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-right: 12px;
+            flex-shrink: 0;
+            background-size: cover;
+            background-position: center;
+        }
+        .group-avatar {
+            background: linear-gradient(135deg, #00b894, #00a884);
+        }
+        .chat-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .chat-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .chat-preview {
+            font-size: 11px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .chat-badge {
+            font-size: 9px;
+            color: var(--accent);
+            margin-left: 5px;
+        }
+        .custom-name-badge {
+            font-size: 9px;
+            background: var(--bg-tertiary);
+            padding: 2px 5px;
+            border-radius: 10px;
+            margin-left: 5px;
+            color: var(--text-secondary);
+        }
+        .request-info {
+            flex: 1;
+        }
+        .request-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .request-id {
+            font-size: 10px;
+            color: var(--text-secondary);
+        }
+        .request-buttons {
+            display: flex;
+            gap: 6px;
+        }
+        .accept-btn {
+            background: var(--success);
+            border: none;
+            padding: 5px 12px;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        .reject-btn {
+            background: var(--danger);
+            border: none;
+            padding: 5px 12px;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        /* Контекстное меню */
+        .context-menu-container {
+            position: fixed;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            display: none;
+            min-width: 160px;
+        }
+        .context-menu-item {
+            padding: 10px 16px;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+            font-size: 13px;
+        }
+        .context-menu-item:hover {
+            background: var(--bg-tertiary);
+        }
+        .context-menu-item.danger {
+            color: var(--danger);
+        }
+
+        /* Панель ответа на сообщение */
+        .reply-panel {
+            background: var(--bg-tertiary);
+            padding: 6px 12px;
+            border-top: 1px solid var(--border);
+            display: none;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            flex-shrink: 0;
+        }
+        .reply-panel.show {
+            display: flex;
+        }
+        .reply-content {
+            flex: 1;
+            color: var(--text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .reply-content strong {
+            color: var(--accent);
+        }
+        .cancel-reply {
+            background: var(--bg-secondary);
+            border: none;
+            padding: 4px 10px;
+            border-radius: 20px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        /* Экран чата */
+        .chat-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-primary);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+        .chat-screen.open {
+            transform: translateX(0);
+        }
+        .chat-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .chat-back {
+            background: var(--bg-tertiary);
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 36px;
+            font-size: 20px;
+            cursor: pointer;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .chat-back:hover {
+            background: var(--accent);
+        }
+        .chat-header h3 {
+            flex: 1;
+            color: var(--text-primary);
+            font-size: 15px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .group-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .group-action-btn {
+            background: var(--bg-tertiary);
+            border: none;
+            padding: 5px 10px;
+            border-radius: 20px;
+            color: var(--text-secondary);
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .group-action-btn:hover {
+            background: var(--accent);
+            color: white;
+        }
+        .group-members-panel {
+            background: var(--bg-tertiary);
+            padding: 6px 12px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .members-list {
+            flex: 1;
+        }
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .message {
+            display: flex;
+            flex-direction: column;
+            max-width: 85%;
+            animation: fadeIn 0.2s;
+            position: relative;
+        }
+        .message.me {
+            align-self: flex-end;
+        }
+        .message.other {
+            align-self: flex-start;
+        }
+        .msg-sender {
+            font-size: 9px;
+            color: var(--text-secondary);
+            margin-bottom: 2px;
+            padding-left: 10px;
+        }
+        .msg-bubble {
+            padding: 8px 12px;
+            border-radius: 16px;
+            word-wrap: break-word;
+            position: relative;
+        }
+        .me .msg-bubble {
+            background: var(--message-me);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+        .other .msg-bubble {
+            background: var(--message-other);
+            color: var(--text-primary);
+            border-bottom-left-radius: 4px;
+        }
+        .quote {
+            font-size: 10px;
+            background: var(--quote-bg);
+            padding: 4px 8px;
+            border-radius: 10px;
+            margin-bottom: 4px;
+            border-left: 2px solid var(--accent);
+        }
+        .quote-sender {
+            color: var(--accent);
+            font-weight: 600;
+        }
+        .msg-text {
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .edited-badge {
+            font-size: 9px;
+            opacity: 0.6;
+            margin-left: 4px;
+        }
+        .msg-time {
+            font-size: 9px;
+            margin-top: 4px;
+            opacity: 0.6;
+        }
+        .msg-media {
+            max-width: 160px;
+            max-height: 160px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .msg-media:hover {
+            transform: scale(1.02);
+        }
+        .input-area {
+            display: flex;
+            gap: 8px;
+            padding: 10px 12px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 10px 14px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 30px;
+            color: var(--text-primary);
+            font-size: 13px;
+            height: 40px;
+        }
+        .input-area input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        .input-area button {
+            padding: 10px 16px;
+            background: var(--accent);
+            border: none;
+            border-radius: 30px;
+            color: white;
+            cursor: pointer;
+            height: 40px;
+            font-size: 14px;
+        }
+        .input-area button:hover {
+            background: var(--accent-hover);
+        }
+
+        /* Настройки */
+        .settings-item {
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+        }
+        .settings-item:hover {
+            background: var(--bg-tertiary);
+            padding-left: 8px;
+        }
+        .settings-item.danger {
+            color: var(--danger);
+        }
+        .avatar-preview {
+            width: 70px;
+            height: 70px;
+            border-radius: 70px;
+            background: var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 35px;
+            margin: 0 auto 12px auto;
+            background-size: cover;
+            background-position: center;
+        }
+        .theme-switch {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .theme-switch span {
+            color: var(--text-primary);
+            font-size: 13px;
+        }
+        .theme-toggle {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 30px;
+            padding: 5px 12px;
+            cursor: pointer;
+            color: var(--text-primary);
+            font-size: 12px;
+        }
+
+        /* Модальные окна */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.open {
+            display: flex;
+        }
+        .modal-content {
+            background: var(--bg-card);
+            border-radius: 20px;
+            width: 90%;
+            max-width: 350px;
+            max-height: 70vh;
+            overflow-y: auto;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+        .modal-content h3 {
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            font-size: 16px;
+        }
+        .modal-content input {
+            width: 100%;
+            padding: 10px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 25px;
+            color: white;
+            margin-bottom: 12px;
+            font-size: 13px;
+        }
+        .search-result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        .contact-checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+        }
+        .contact-checkbox-item input {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        .modal-buttons button {
+            flex: 1;
+            padding: 10px;
+            border-radius: 25px;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .confirm-btn {
+            background: var(--accent);
+            color: white;
+        }
+        .cancel-btn {
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+        }
+        .close-btn {
+            margin-top: 16px;
+            width: 100%;
+            padding: 10px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 25px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        /* Модальное окно для фото */
+        .image-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.95);
+            z-index: 300;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .image-modal.open {
+            display: flex;
+        }
+        .image-modal img {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+            border-radius: 12px;
+        }
+
+        /* Модальное окно добавления участников */
+        .add-members-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1050;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .add-members-modal.open {
+            display: flex;
+        }
+
+        /* Анимации */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Скроллбар */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent);
+            border-radius: 10px;
+        }
+
+        /* ПК версия - немного увеличенные размеры */
+        @media (min-width: 768px) {
+            .tab {
+                font-size: 15px;
+                padding: 12px 8px;
+            }
+            .chat-avatar {
+                width: 52px;
+                height: 52px;
+                font-size: 24px;
+            }
+            .message {
+                max-width: 65%;
+            }
+            .msg-media {
+                max-width: 220px;
+                max-height: 220px;
+            }
+            .search-input, .search-btn {
+                height: 42px;
+                font-size: 14px;
+            }
+            .input-area input, .input-area button {
+                height: 44px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body class="dark">
+    <div class="app-container">
+        <div class="tabs-container">
+            <div class="tabs">
+                <button class="tab active" data-tab="chats">💬 Чаты</button>
+                <button class="tab" data-tab="groups">👥 Группы</button>
+                <button class="tab" data-tab="requests">📨 Заявки <span id="requestsBadge" class="tab-badge" style="display:none;">0</span></button>
+                <button class="tab" data-tab="settings">⚙️ Настройки</button>
+            </div>
+        </div>
+
+        <!-- Вкладка Чаты -->
+        <div class="tab-content active" id="chatsTab">
+            <div class="search-bar">
+                <div class="search-wrapper">
+                    <input type="text" class="search-input" id="searchChatsInput" placeholder="🔍 Поиск по имени или ID...">
+                    <button class="search-btn" id="findUserBtn">🔍 Найти</button>
+                </div>
+            </div>
+            <div class="chats-list" id="chatsList">
+                <div class="empty-state">💬 Загрузка...</div>
+            </div>
+        </div>
+
+        <!-- Вкладка Группы -->
+        <div class="tab-content" id="groupsTab">
+            <div class="search-bar">
+                <input type="text" class="search-input" id="searchGroupsInput" placeholder="🔍 Поиск групп...">
+                <button id="createGroupBtn" style="margin-top: 8px; width: 100%; padding: 10px; background: var(--accent); border: none; border-radius: 30px; color: white; font-size: 13px; cursor: pointer; height: 40px;">➕ Создать группу</button>
+            </div>
+            <div class="groups-list" id="groupsList">
+                <div class="empty-state">👥 Нет групп</div>
+            </div>
+        </div>
+
+        <!-- Вкладка Заявки -->
+        <div class="tab-content" id="requestsTab">
+            <div class="requests-list" id="requestsList">
+                <div class="empty-state">📨 Нет входящих заявок</div>
+            </div>
+        </div>
+
+        <!-- Вкладка Настройки -->
+        <div class="tab-content" id="settingsTab">
+            <div style="padding: 16px;">
+                <div style="background: var(--bg-card); border-radius: 20px; padding: 16px; margin-bottom: 16px; text-align: center;">
+                    <div class="avatar-preview" id="profileAvatarPreview">👤</div>
+                    <button id="changeAvatarBtn" style="background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 20px; padding: 5px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: 12px; font-size: 12px;">📷 Изменить аватар</button>
+                    <input type="file" id="avatarInput" accept="image/*" style="display:none">
+                    <div style="color: var(--text-secondary); margin-bottom: 6px; font-size: 12px;">👤 Ваше имя</div>
+                    <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+                        <div style="font-size: 16px; font-weight: 600; color: var(--text-primary);" id="settingsUserName">---</div>
+                        <button id="editProfileNameBtn" style="background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px; color: var(--text-secondary); cursor: pointer; font-size: 12px;">✏️ Изменить</button>
+                    </div>
+                    <div style="color: var(--text-secondary); margin-top: 12px; margin-bottom: 6px; font-size: 12px;">🔑 Ваш 6-значный ID</div>
+                    <div style="font-family: monospace; font-size: 18px; font-weight: bold; color: var(--accent);" id="settingsUserId">------</div>
+                </div>
+                <div class="theme-switch">
+                    <span>🎨 Тема оформления</span>
+                    <button class="theme-toggle" id="themeToggleBtn">🌙 Тёмная</button>
+                </div>
+                <div class="settings-item danger" id="settingsDeleteAllChatsBtn">
+                    <span>🗑️</span> Удалить все личные чаты
+                </div>
+                <div class="settings-item danger" id="settingsDeleteAllGroupsBtn">
+                    <span>👥🗑️</span> Выйти из всех групп
+                </div>
+                <div class="settings-item danger" id="settingsDeleteAllMessagesBtn">
+                    <span>📨🗑️</span> Удалить все сообщения во всех чатах
+                </div>
+                <div class="settings-item danger" id="settingsLogoutBtn">
+                    <span>🚪</span> Выйти из аккаунта
+                </div>
+            </div>
+        </div>
+
+        <!-- Экран чата -->
+        <div class="chat-screen" id="chatScreen">
+            <div class="chat-header">
+                <button class="chat-back" id="chatBackBtn">←</button>
+                <h3 id="chatTitle">Чат</h3>
+                <div class="group-actions" id="groupActions" style="display: none;">
+                    <button class="group-action-btn" id="addMembersBtn">➕ Добавить</button>
+                    <button class="group-action-btn danger" id="deleteGroupBtn">🗑️ Удалить группу</button>
+                </div>
+            </div>
+            <div class="group-members-panel" id="groupMembersPanel" style="display: none;">
+                <div class="members-list" id="membersList"></div>
+            </div>
+            <div class="messages-container" id="messagesContainer"></div>
+            <div class="reply-panel" id="replyPanel">
+                <div class="reply-content" id="replyContent"></div>
+                <button class="cancel-reply" id="cancelReplyBtn">Отмена</button>
+            </div>
+            <div class="input-area">
+                <input type="text" id="messageInput" placeholder="Сообщение...">
+                <input type="file" id="fileInput" accept="image/*,video/*" style="display:none">
+                <button id="attachBtn">📎</button>
+                <button id="sendMsgBtn">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Контекстное меню для чатов -->
+    <div class="context-menu-container" id="chatContextMenu">
+        <div class="context-menu-item" id="renameContactMenuItem">✏️ Изменить имя контакта</div>
+        <div class="context-menu-item danger" id="deleteChatMenuItem">🗑️ Удалить чат</div>
+        <div class="context-menu-item danger" id="clearChatMessagesMenuItem">📨 Очистить историю</div>
+    </div>
+
+    <!-- Контекстное меню для сообщений -->
+    <div class="context-menu-container" id="messageContextMenu">
+        <div class="context-menu-item" id="replyToMessageMenuItem">💬 Ответить</div>
+        <div class="context-menu-item" id="editMessageMenuItem">✏️ Изменить</div>
+        <div class="context-menu-item danger" id="deleteMessageMenuItem">🗑️ Удалить</div>
+    </div>
+
+    <!-- Модальное окно для просмотра фото -->
+    <div class="image-modal" id="imageModal">
+        <img id="modalImage" src="">
+    </div>
+
+    <!-- Модальное окно добавления участников в группу -->
+    <div class="add-members-modal" id="addMembersModal">
+        <div class="modal-content">
+            <h3>➕ Добавить участников</h3>
+            <div id="contactsListModal"></div>
+            <div class="modal-buttons">
+                <button class="confirm-btn" id="confirmAddMembersBtn">Добавить</button>
+                <button class="cancel-btn" id="cancelAddMembersBtn">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно результатов поиска -->
+    <div class="modal" id="searchModal">
+        <div class="modal-content">
+            <h3>🔍 Результаты поиска</h3>
+            <div id="searchResultsList"></div>
+            <button class="close-btn" id="closeSearchModal">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Экран входа -->
+    <div id="loginOverlay" style="position:fixed; top:0; left:0; right:0; bottom:0; background:#0a0c10; z-index:1000; display:flex; align-items:center; justify-content:center;">
+        <div style="background: var(--bg-card); padding: 32px 28px; border-radius: 28px; text-align: center; width: 85%; max-width: 340px;">
+            <h1 style="margin-bottom: 8px; font-size: 26px; background: linear-gradient(135deg, #a78bfa, #6c5ce7); -webkit-background-clip: text; background-clip: text; color: transparent;">✨ DarkMessenger</h1>
+            <p style="color: var(--text-secondary); margin-bottom: 24px; font-size: 13px;">Анонимный мессенджер с 6-значным ID</p>
+            <input type="text" id="loginName" placeholder="Ваше имя" style="width: 100%; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 30px; color: white; margin-bottom: 16px; font-size: 15px;">
+            <button id="loginBtn" style="width: 100%; padding: 12px; background: linear-gradient(135deg, var(--accent), var(--accent-hover)); border: none; border-radius: 30px; color: white; font-weight: 600; cursor: pointer; font-size: 15px;">Войти</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "firebase/app";
+        import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, deleteDoc, query, where, orderBy, onSnapshot, arrayUnion, arrayRemove, writeBatch } from "firebase/firestore";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "firebase/auth";
+
+        // Конфигурация Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyBoXyr3BMt3m4wtDi4xN8yc38PySCKcSpY",
+            authDomain: "mess-22d6f.firebaseapp.com",
+            projectId: "mess-22d6f",
+            storageBucket: "mess-22d6f.firebasestorage.app",
+            messagingSenderId: "182800852050",
+            appId: "1:182800852050:web:ed2e08b0e2257526db2b8b"
+        };
+
+        // Инициализация Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // Глобальные переменные
+        let currentUser = null;
+        let currentChatId = null;
+        let currentChatType = null;
+        let currentGroupId = null;
+        let unsubMessages = null;
+        let unsubFriends = null;
+        let selectedChatId = null;
+        let selectedFriendId = null;
+        let selectedChatName = null;
+        let selectedMessageId = null;
+        let replyToMessage = null;
+        let customNames = {};
+
+        // ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==========
+        function generateSixDigitId() {
+            return Math.floor(100000 + Math.random() * 900000).toString();
+        }
+
+        async function getUniqueSixDigitId() {
+            for (let i = 0; i < 10; i++) {
+                const newId = generateSixDigitId();
+                const q = query(collection(db, 'users'), where('sixDigitId', '==', newId));
+                const existing = await getDocs(q);
+                if (existing.empty) return newId;
+            }
+            return generateSixDigitId();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // ========== УПРАВЛЕНИЕ ТЕМОЙ ==========
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light') {
+                document.body.classList.remove('dark');
+                document.body.classList.add('light');
+                document.getElementById('themeToggleBtn').innerHTML = '☀️ Светлая';
+            } else {
+                document.body.classList.remove('light');
+                document.body.classList.add('dark');
+                document.getElementById('themeToggleBtn').innerHTML = '🌙 Тёмная';
+            }
+        }
+
+        function toggleTheme() {
+            if (document.body.classList.contains('dark')) {
+                document.body.classList.remove('dark');
+                document.body.classList.add('light');
+                localStorage.setItem('theme', 'light');
+                document.getElementById('themeToggleBtn').innerHTML = '☀️ Светлая';
+            } else {
+                document.body.classList.remove('light');
+                document.body.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                document.getElementById('themeToggleBtn').innerHTML = '🌙 Тёмная';
+            }
+        }
+
+        // ========== АВАТАР ==========
+        async function updateAvatar(file) {
+            if (!file) return;
+            const base64 = await fileToBase64(file);
+            const userRef = doc(db, 'users', currentUser.id);
+            await updateDoc(userRef, { avatar: base64 });
+            currentUser.avatar = base64;
+            const preview = document.getElementById('profileAvatarPreview');
+            preview.style.backgroundImage = `url(${base64})`;
+            preview.style.backgroundSize = 'cover';
+            preview.innerText = '';
+        }
+
+        // ========== ВХОД И РЕГИСТРАЦИЯ ==========
+        async function handleLogin() {
+            const name = document.getElementById('loginName').value.trim();
+            if (!name) {
+                alert("Введите ваше имя");
+                return;
+            }
+            try {
+                const userCred = await signInAnonymously(auth);
+                const uid = userCred.user.uid;
+                const userRef = doc(db, 'users', uid);
+                const userSnap = await getDoc(userRef);
+                
+                if (!userSnap.exists()) {
+                    const sixDigitId = await getUniqueSixDigitId();
+                    await setDoc(userRef, {
+                        name: name,
+                        sixDigitId: sixDigitId,
+                        createdAt: new Date().toISOString(),
+                        friends: [],
+                        customNames: {}
+                    });
+                    currentUser = { id: uid, name: name, sixDigitId: sixDigitId };
+                } else {
+                    const data = userSnap.data();
+                    await updateDoc(userRef, { name: name });
+                    currentUser = {
+                        id: uid,
+                        name: name,
+                        sixDigitId: data.sixDigitId,
+                        avatar: data.avatar
+                    };
+                    customNames = data.customNames || {};
+                    if (data.avatar) {
+                        const preview = document.getElementById('profileAvatarPreview');
+                        preview.style.backgroundImage = `url(${data.avatar})`;
+                        preview.style.backgroundSize = 'cover';
+                        preview.innerText = '';
+                    }
+                }
+                
+                document.getElementById('settingsUserName').innerText = currentUser.name;
+                document.getElementById('settingsUserId').innerText = currentUser.sixDigitId;
+                document.getElementById('loginOverlay').style.display = 'none';
+                
+                // Запускаем слушатели
+                listenFriendRequests();
+                listenFriendsList();
+                loadAllGroups();
+            } catch (err) {
+                console.error(err);
+                alert("Ошибка входа: " + err.message);
+            }
+        }
+
+        // ========== ИЗМЕНЕНИЕ ИМЕНИ ==========
+        async function changeProfileName() {
+            const newName = prompt("Введите новое имя:", currentUser.name);
+            if (!newName || newName === currentUser.name) return;
+            try {
+                const userRef = doc(db, 'users', currentUser.id);
+                await updateDoc(userRef, { name: newName });
+                currentUser.name = newName;
+                document.getElementById('settingsUserName').innerText = newName;
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function changeContactName(friendId, currentName) {
+            const newName = prompt("Введите новое имя для контакта:", currentName);
+            if (!newName || newName === currentName) return;
+            try {
+                const userRef = doc(db, 'users', currentUser.id);
+                customNames[friendId] = newName;
+                await updateDoc(userRef, { customNames: customNames });
+                const userSnap = await getDoc(userRef);
+                if (userSnap.exists()) {
+                    const friends = userSnap.data().friends || [];
+                    await loadAllChats(friends);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // ========== СПИСОК ДРУЗЕЙ И ЧАТОВ (РЕАЛЬНОЕ ВРЕМЯ) ==========
+        function listenFriendsList() {
+            if (unsubFriends) unsubFriends();
+            const userRef = doc(db, 'users', currentUser.id);
+            unsubFriends = onSnapshot(userRef, async (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    const friends = data.friends || [];
+                    customNames = data.customNames || {};
+                    await loadAllChats(friends);
+                }
+            });
+        }
+
+        async function loadAllChats(friends) {
+            const privateChats = [];
+            for (const friendId of friends) {
+                const friendRef = doc(db, 'users', friendId);
+                const friendSnap = await getDoc(friendRef);
+                if (friendSnap.exists()) {
+                    const friendData = friendSnap.data();
+                    const displayName = customNames[friendId] || friendData.name;
+                    const sorted = [currentUser.id, friendId].sort();
+                    const chatId = sorted.join('_');
+                    
+                    const msgsRef = collection(db, 'messages', chatId, 'msgs');
+                    const lastMsgQuery = query(msgsRef, orderBy('timestamp', 'desc'));
+                    const lastSnap = await getDocs(lastMsgQuery);
+                    let lastMsg = "Нет сообщений";
+                    if (!lastSnap.empty) {
+                        const last = lastSnap.docs[0].data();
+                        lastMsg = last.text || (last.type === 'image' ? '📷 Фото' : last.type === 'video' ? '🎬 Видео' : 'Сообщение');
+                    }
+                    privateChats.push({
+                        id: chatId,
+                        friendId: friendId,
+                        name: friendData.name,
+                        displayName: displayName,
+                        badge: friendData.sixDigitId,
+                        lastMsg: lastMsg,
+                        avatar: friendData.avatar
+                    });
+                }
+            }
+            renderChats(privateChats);
+        }
+
+        function renderChats(chats) {
+            const container = document.getElementById('chatsList');
+            if (!container) return;
+            
+            if (chats.length === 0) {
+                container.innerHTML = '<div class="empty-state">💬 Нет чатов<br>Нажмите "🔍 Найти" чтобы добавить друга</div>';
+                return;
+            }
+            
+            container.innerHTML = chats.map(chat => `
+                <div class="chat-item" data-chat-id="${chat.id}" data-friend-id="${chat.friendId}" data-chat-name="${escapeHtml(chat.name)}">
+                    <div class="chat-avatar" style="${chat.avatar ? `background-image: url(${chat.avatar}); background-size: cover;` : ''}">${chat.avatar ? '' : '🧑'}</div>
+                    <div class="chat-info">
+                        <div class="chat-name">
+                            ${escapeHtml(chat.displayName)} 
+                            ${chat.displayName !== chat.name ? `<span class="custom-name-badge">${escapeHtml(chat.name)}</span>` : ''}
+                            <span class="chat-badge">#${chat.badge}</span>
+                        </div>
+                        <div class="chat-preview">${escapeHtml(chat.lastMsg.substring(0,50))}</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Добавляем обработчики для ПКМ и долгого нажатия
+            document.querySelectorAll('#chatsList .chat-item').forEach(el => {
+                // Клик для открытия чата
+                el.addEventListener('click', (e) => {
+                    if (e.button === 0) {
+                        openPrivateChat(el.dataset.chatId, el.dataset.chatName);
+                    }
+                });
+                
+                // ПКМ для контекстного меню
+                el.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    selectedChatId = el.dataset.chatId;
+                    selectedFriendId = el.dataset.friendId;
+                    selectedChatName = el.dataset.chatName;
+                    showChatContextMenu(e.clientX, e.clientY);
+                });
+                
+                // Долгое нажатие для телефона
+                let pressTimer;
+                el.addEventListener('touchstart', (e) => {
+                    pressTimer = setTimeout(() => {
+                        selectedChatId = el.dataset.chatId;
+                        selectedFriendId = el.dataset.friendId;
+                        selectedChatName = el.dataset.chatName;
+                        showChatContextMenu(e.touches[0].clientX, e.touches[0].clientY);
+                    }, 500);
+                });
+                el.addEventListener('touchend', () => {
+                    clearTimeout(pressTimer);
+                });
+                el.addEventListener('touchmove', () => {
+                    clearTimeout(pressTimer);
+                });
+            });
+        }
+
+        function showChatContextMenu(x, y) {
+            const menu = document.getElementById('chatContextMenu');
+            menu.style.display = 'block';
+            menu.style.left = x + 'px';
+            menu.style.top = y + 'px';
+            setTimeout(() => {
+                document.addEventListener('click', closeChatContextMenu);
+            }, 0);
+        }
+
+        function closeChatContextMenu() {
+            document.getElementById('chatContextMenu').style.display = 'none';
+            document.removeEventListener('click', closeChatContextMenu);
+        }
+
+        // ========== УДАЛЕНИЕ ЧАТА И ОЧИСТКА ИСТОРИИ ==========
+        async function deleteChat(chatId, friendId) {
+            if (!confirm(`Удалить чат? Сообщения будут удалены у обоих.`)) return;
+            try {
+                const msgsRef = collection(db, 'messages', chatId, 'msgs');
+                const msgsSnap = await getDocs(msgsRef);
+                const batch = writeBatch(db);
+                msgsSnap.forEach(msgDoc => batch.delete(msgDoc.ref));
+                batch.delete(doc(db, 'messages', chatId));
+                await batch.commit();
+                
+                const currentUserRef = doc(db, 'users', currentUser.id);
+                const friendUserRef = doc(db, 'users', friendId);
+                await updateDoc(currentUserRef, { friends: arrayRemove(friendId) });
+                await updateDoc(friendUserRef, { friends: arrayRemove(currentUser.id) });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function clearChatMessages(chatId) {
+            if (!confirm(`Очистить историю сообщений?`)) return;
+            try {
+                const msgsRef = collection(db, 'messages', chatId, 'msgs');
+                const msgsSnap = await getDocs(msgsRef);
+                const batch = writeBatch(db);
+                msgsSnap.forEach(msgDoc => batch.delete(msgDoc.ref));
+                await batch.commit();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // ========== ЗАЯВКИ В ДРУЗЬЯ ==========
+        async function sendFriendRequest(targetUserId, targetName, targetSixId) {
+            if (targetUserId === currentUser.id) return;
+            
+            const userRef = doc(db, 'users', currentUser.id);
+            const userSnap = await getDoc(userRef);
+            if (userSnap.data().friends && userSnap.data().friends.includes(targetUserId)) return;
+            
+            const requestsRef = collection(db, 'friend_requests');
+            const existingQuery = query(requestsRef, where('fromId', '==', currentUser.id), where('toId', '==', targetUserId), where('status', '==', 'pending'));
+            const existing = await getDocs(existingQuery);
+            if (!existing.empty) return;
+            
+            await addDoc(collection(db, 'friend_requests'), {
+                fromId: currentUser.id,
+                fromName: currentUser.name,
+                fromSixId: currentUser.sixDigitId,
+                toId: targetUserId,
+                toName: targetName,
+                toSixId: targetSixId,
+                status: 'pending',
+                createdAt: new Date().toISOString()
+            });
+        }
+
+        function listenFriendRequests() {
+            const q = query(collection(db, 'friend_requests'), where('toId', '==', currentUser.id), where('status', '==', 'pending'));
+            onSnapshot(q, (snapshot) => {
+                const requests = [];
+                snapshot.forEach(doc => {
+                    requests.push({ id: doc.id, ...doc.data() });
+                });
+                renderRequests(requests);
+                
+                const badge = document.getElementById('requestsBadge');
+                if (requests.length > 0) {
+                    badge.style.display = 'inline-block';
+                    badge.innerText = requests.length;
+                } else {
+                    badge.style.display = 'none';
+                }
+            });
+        }
+
+        function renderRequests(requests) {
+            const container = document.getElementById('requestsList');
+            if (!container) return;
+            
+            if (requests.length === 0) {
+                container.innerHTML = '<div class="empty-state">📨 Нет входящих заявок</div>';
+                return;
+            }
+            
+            container.innerHTML = requests.map(req => `
+                <div class="request-item">
+                    <div class="request-info">
+                        <div class="request-name">${escapeHtml(req.fromName)}</div>
+                        <div class="request-id">ID: ${req.fromSixId}</div>
+                    </div>
+                    <div class="request-buttons">
+                        <button class="accept-btn" data-id="${req.id}" data-from="${req.fromId}">✓ Принять</button>
+                        <button class="reject-btn" data-id="${req.id}">✗ Отклонить</button>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.querySelectorAll('.accept-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const requestId = btn.dataset.id;
+                    const fromId = btn.dataset.from;
+                    await acceptFriendRequest(requestId, fromId);
+                });
+            });
+            
+            document.querySelectorAll('.reject-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    await deleteDoc(doc(db, 'friend_requests', btn.dataset.id));
+                });
+            });
+        }
+
+        async function acceptFriendRequest(requestId, fromId) {
+            await updateDoc(doc(db, 'friend_requests', requestId), { status: 'accepted' });
+            
+            const currentUserRef = doc(db, 'users', currentUser.id);
+            const fromUserRef = doc(db, 'users', fromId);
+            
+            await updateDoc(currentUserRef, { friends: arrayUnion(fromId) });
+            await updateDoc(fromUserRef, { friends: arrayUnion(currentUser.id) });
+            
+            const sorted = [currentUser.id, fromId].sort();
+            const chatId = sorted.join('_');
+            const chatRef = doc(db, 'messages', chatId);
+            const chatSnap = await getDoc(chatRef);
+            if (!chatSnap.exists()) {
+                await setDoc(chatRef, {
+                    createdAt: new Date().toISOString(),
+                    participants: [currentUser.id, fromId]
+                });
+            }
+        }
+
+        // ========== ГРУППЫ ==========
+        async function loadAllGroups() {
+            if (!currentUser) return;
+            const groupsQuery = query(collection(db, 'groups'));
+            const groupsSnap = await getDocs(groupsQuery);
+            const myGroups = [];
+            
+            for (const grpDoc of groupsSnap.docs) {
+                const membersRef = collection(db, 'groups', grpDoc.id, 'group_members');
+                const membersSnap = await getDocs(membersRef);
+                let isMember = false;
+                membersSnap.forEach(m => {
+                    if (m.id === currentUser.id) isMember = true;
+                });
+                if (isMember) {
+                    myGroups.push({
+                        id: grpDoc.id,
+                        name: grpDoc.data().name,
+                        avatar: grpDoc.data().avatar
+                    });
+                }
+            }
+            renderGroups(myGroups);
+        }
+
+        function renderGroups(groups) {
+            const container = document.getElementById('groupsList');
+            if (!container) return;
+            
+            if (groups.length === 0) {
+                container.innerHTML = '<div class="empty-state">👥 Нет групп<br>Нажмите "Создать группу"</div>';
+                return;
+            }
+            
+            container.innerHTML = groups.map(group => `
+                <div class="group-item" data-group-id="${group.id}" data-group-name="${escapeHtml(group.name)}">
+                    <div class="chat-avatar group-avatar" style="${group.avatar ? `background-image: url(${group.avatar}); background-size: cover;` : ''}">${group.avatar ? '' : '👥'}</div>
+                    <div class="chat-info">
+                        <div class="chat-name">${escapeHtml(group.name)}</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.querySelectorAll('#groupsList .group-item').forEach(el => {
+                el.addEventListener('click', () => {
+                    openGroupChat(el.dataset.groupId, el.dataset.groupName);
+                });
+            });
+        }
+
+        async function createGroup() {
+            const name = prompt("Введите название группы:");
+            if (!name) return;
+            
+            let avatarBase64 = null;
+            const useAvatar = confirm("Хотите добавить аватар для группы?");
+            if (useAvatar) {
+                const fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.accept = 'image/*';
+                const file = await new Promise((resolve) => {
+                    fileInput.onchange = (e) => resolve(e.target.files[0]);
+                    fileInput.click();
+                });
+                if (file) {
+                    avatarBase64 = await fileToBase64(file);
+                }
+            }
+            
+            const groupRef = doc(collection(db, 'groups'));
+            await setDoc(groupRef, {
+                name: name,
+                createdBy: currentUser.id,
+                createdAt: new Date().toISOString(),
+                avatar: avatarBase64
+            });
+            
+            await setDoc(doc(db, 'groups', groupRef.id, 'group_members', currentUser.id), {
+                joinedAt: new Date().toISOString()
+            });
+            
+            await loadAllGroups();
+        }
+
+        async function openGroupChat(groupId, groupName) {
+            currentChatId = groupId;
+            currentChatType = 'group';
+            currentGroupId = groupId;
+            document.getElementById('chatTitle').innerText = '👥 ' + groupName;
+            document.getElementById('groupMembersPanel').style.display = 'flex';
+            document.getElementById('groupActions').style.display = 'flex';
+            await loadGroupMembers(groupId);
+            document.getElementById('chatScreen').classList.add('open');
+            cancelReply();
+            loadMessages();
+        }
+
+        async function loadGroupMembers(groupId) {
+            const membersRef = collection(db, 'groups', groupId, 'group_members');
+            const snap = await getDocs(membersRef);
+            const members = [];
+            for (const m of snap.docs) {
+                const userRef = doc(db, 'users', m.id);
+                const userSnap = await getDoc(userRef);
+                members.push(userSnap.exists() ? userSnap.data().name : m.id);
+            }
+            document.getElementById('membersList').innerHTML = `👥 Участники: ${members.join(', ')}`;
+        }
+
+        async function addMembersToGroup() {
+            if (!currentGroupId) return;
+            
+            const userRef = doc(db, 'users', currentUser.id);
+            const userSnap = await getDoc(userRef);
+            const friends = userSnap.data().friends || [];
+            
+            const membersRef = collection(db, 'groups', currentGroupId, 'group_members');
+            const membersSnap = await getDocs(membersRef);
+            const existingMembers = new Set();
+            membersSnap.forEach(m => existingMembers.add(m.id));
+            
+            const availableFriends = [];
+            for (const friendId of friends) {
+                if (!existingMembers.has(friendId)) {
+                    const friendRef = doc(db, 'users', friendId);
+                    const friendSnap = await getDoc(friendRef);
+                    if (friendSnap.exists()) {
+                        availableFriends.push({
+                            id: friendId,
+                            name: friendSnap.data().name,
+                            sixId: friendSnap.data().sixDigitId
+                        });
+                    }
+                }
+            }
+            
+            if (availableFriends.length === 0) {
+                alert("Нет доступных контактов для добавления");
+                return;
+            }
+            
+            const container = document.getElementById('contactsListModal');
+            container.innerHTML = availableFriends.map(f => `
+                <label class="contact-checkbox-item">
+                    <input type="checkbox" value="${f.id}">
+                    <span>${escapeHtml(f.name)} <span style="color:var(--accent);">#${f.sixId}</span></span>
+                </label>
+            `).join('');
+            
+            document.getElementById('addMembersModal').classList.add('open');
+        }
+
+        async function confirmAddMembers() {
+            const selected = [];
+            document.querySelectorAll('#contactsListModal input:checked').forEach(cb => {
+                selected.push(cb.value);
+            });
+            
+            if (selected.length === 0) return;
+            
+            for (const userId of selected) {
+                const memberRef = doc(db, 'groups', currentGroupId, 'group_members', userId);
+                await setDoc(memberRef, { joinedAt: new Date().toISOString() });
+            }
+            
+            document.getElementById('addMembersModal').classList.remove('open');
+            await loadGroupMembers(currentGroupId);
+            await loadAllGroups();
+        }
+
+        async function deleteGroup() {
+            if (!confirm("Удалить группу? Все сообщения будут удалены у всех участников.")) return;
+            try {
+                const msgsRef = collection(db, 'groups', currentGroupId, 'msgs');
+                const msgsSnap = await getDocs(msgsRef);
+                const batch = writeBatch(db);
+                msgsSnap.forEach(msgDoc => batch.delete(msgDoc.ref));
+                
+                const membersRef = collection(db, 'groups', currentGroupId, 'group_members');
+                const membersSnap = await getDocs(membersRef);
+                membersSnap.forEach(memberDoc => batch.delete(memberDoc.ref));
+                
+                batch.delete(doc(db, 'groups', currentGroupId));
+                await batch.commit();
+                
+                document.getElementById('chatScreen').classList.remove('open');
+                await loadAllGroups();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // ========== СООБЩЕНИЯ ==========
+        function loadMessages() {
+            if (unsubMessages) unsubMessages();
+            let msgsRef;
+            if (currentChatType === 'private') {
+                msgsRef = collection(db, 'messages', currentChatId, 'msgs');
+            } else {
+                msgsRef = collection(db, 'groups', currentChatId, 'msgs');
+            }
+            const q = query(msgsRef, orderBy('timestamp', 'asc'));
+            unsubMessages = onSnapshot(q, (snapshot) => {
+                const messages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderMessages(messages);
+            });
+        }
+
+        function renderMessages(messages) {
+            const container = document.getElementById('messagesContainer');
+            if (!container) return;
+            
+            if (messages.length === 0) {
+                container.innerHTML = '<div class="empty-state">✉️ Напишите первое сообщение</div>';
+                return;
+            }
+            
+            container.innerHTML = messages.map(msg => {
+                const isMe = msg.senderId === currentUser.id;
+                const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                let content = '';
+                
+                // Цитата если есть
+                if (msg.replyTo) {
+                    content += `<div class="quote"><span class="quote-sender">${escapeHtml(msg.replyTo.senderName)}</span><br>${escapeHtml(msg.replyTo.text.substring(0,100))}</div>`;
+                }
+                
+                if (msg.type === 'text') {
+                    content += `<div class="msg-text">${escapeHtml(msg.text)}</div>`;
+                } else if (msg.type === 'image') {
+                    content += `<img src="${msg.mediaBase64}" class="msg-media" alt="image" onclick="document.getElementById('imageModal').classList.add('open'); document.getElementById('modalImage').src='${msg.mediaBase64}'">`;
+                    if (msg.text) {
+                        content = `<div class="msg-text" style="margin-bottom:6px;">${escapeHtml(msg.text)}</div>` + content;
+                    }
+                } else if (msg.type === 'video') {
+                    content += `<video controls src="${msg.mediaBase64}" class="msg-media"></video>`;
+                    if (msg.text) {
+                        content = `<div class="msg-text" style="margin-bottom:6px;">${escapeHtml(msg.text)}</div>` + content;
+                    }
+                }
+                
+                const editedBadge = msg.edited ? '<span class="edited-badge">(ред.)</span>' : '';
+                
+                return `<div class="message ${isMe ? 'me' : 'other'}" data-message-id="${msg.id}" data-message-text="${escapeHtml(msg.text || '')}" data-message-sender="${msg.senderId}">
+                    <div class="msg-sender">${isMe ? 'Вы' : escapeHtml(msg.senderName)}</div>
+                    <div class="msg-bubble">${content}<div class="msg-time">${time} ${editedBadge}</div></div>
+                </div>`;
+            }).join('');
+            
+            // Добавляем обработчики для сообщений
+            document.querySelectorAll('#messagesContainer .message').forEach(el => {
+                const messageId = el.dataset.messageId;
+                const messageText = el.dataset.messageText;
+                const messageSender = el.dataset.messageSender;
+                
+                // ПКМ для контекстного меню
+                el.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    showMessageContextMenu(e.clientX, e.clientY, messageId, messageText, messageSender);
+                });
+                
+                // Долгое нажатие для телефона
+                let pressTimer;
+                el.addEventListener('touchstart', (e) => {
+                    pressTimer = setTimeout(() => {
+                        showMessageContextMenu(e.touches[0].clientX, e.touches[0].clientY, messageId, messageText, messageSender);
+                    }, 500);
+                });
+                el.addEventListener('touchend', () => {
+                    clearTimeout(pressTimer);
+                });
+                el.addEventListener('touchmove', () => {
+                    clearTimeout(pressTimer);
+                });
+            });
+            
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showMessageContextMenu(x, y, messageId, messageText, messageSender) {
+            selectedMessageId = messageId;
+            const menu = document.getElementById('messageContextMenu');
+            
+            // Показываем/скрываем пункт "Изменить" в зависимости от того, своё ли сообщение
+            const editItem = document.getElementById('editMessageMenuItem');
+            if (messageSender === currentUser.id) {
+                editItem.style.display = 'block';
+            } else {
+                editItem.style.display = 'none';
+            }
+            
+            menu.style.display = 'block';
+            menu.style.left = x + 'px';
+            menu.style.top = y + 'px';
+            
+            setTimeout(() => {
+                document.addEventListener('click', closeMessageContextMenu);
+            }, 0);
+        }
+
+        function closeMessageContextMenu() {
+            document.getElementById('messageContextMenu').style.display = 'none';
+            document.removeEventListener('click', closeMessageContextMenu);
+            selectedMessageId = null;
+        }
+
+        async function deleteMessage(messageId) {
+            if (!confirm(`Удалить сообщение?`)) return;
+            try {
+                let msgsRef;
+                if (currentChatType === 'private') {
+                    msgsRef = collection(db, 'messages', currentChatId, 'msgs');
+                } else {
+                    msgsRef = collection(db, 'groups', currentChatId, 'msgs');
+                }
+                await deleteDoc(doc(msgsRef, messageId));
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function editMessage(messageId, oldText) {
+            const newText = prompt("Редактировать сообщение:", oldText);
+            if (!newText || newText === oldText) return;
+            try {
+                let msgsRef;
+                if (currentChatType === 'private') {
+                    msgsRef = collection(db, 'messages', currentChatId, 'msgs');
+                } else {
+                    msgsRef = collection(db, 'groups', currentChatId, 'msgs');
+                }
+                await updateDoc(doc(msgsRef, messageId), {
+                    text: newText,
+                    edited: true,
+                    editedAt: new Date().toISOString()
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function replyToMessageById(messageId) {
+            try {
+                let msgsRef;
+                if (currentChatType === 'private') {
+                    msgsRef = collection(db, 'messages', currentChatId, 'msgs');
+                } else {
+                    msgsRef = collection(db, 'groups', currentChatId, 'msgs');
+                }
+                const msgDoc = await getDoc(doc(msgsRef, messageId));
+                if (msgDoc.exists()) {
+                    replyToMessage = { id: msgDoc.id, ...msgDoc.data() };
+                    document.getElementById('replyPanel').classList.add('show');
+                    const replyText = replyToMessage.text ? replyToMessage.text.substring(0, 80) : (replyToMessage.type === 'image' ? '📷 Фото' : '🎬 Видео');
+                    document.getElementById('replyContent').innerHTML = `<strong>Ответ ${replyToMessage.senderName}:</strong> ${escapeHtml(replyText)}${replyToMessage.text && replyToMessage.text.length > 80 ? '...' : ''}`;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function cancelReply() {
+            replyToMessage = null;
+            document.getElementById('replyPanel').classList.remove('show');
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+            const file = document.getElementById('fileInput').files[0];
+            let mediaBase64 = null;
+            let type = 'text';
+            
+            if (file) {
+                if (file.size > 5 * 1024 * 1024) {
+                    alert("Файл больше 5МБ! Это может замедлить работу.");
+                }
+                mediaBase64 = await fileToBase64(file);
+                if (file.type.startsWith('image/')) {
+                    type = 'image';
+                } else if (file.type.startsWith('video/')) {
+                    type = 'video';
+                }
+                document.getElementById('fileInput').value = '';
+            }
+            
+            if (!text && !mediaBase64) return;
+            
+            const msgData = {
+                senderId: currentUser.id,
+                senderName: currentUser.name,
+                timestamp: new Date().toISOString(),
+                type: type,
+                text: text || '',
+                mediaBase64: mediaBase64 || null
+            };
+            
+            if (replyToMessage) {
+                msgData.replyTo = {
+                    messageId: replyToMessage.id,
+                    senderId: replyToMessage.senderId,
+                    senderName: replyToMessage.senderName,
+                    text: replyToMessage.text || (replyToMessage.type === 'image' ? '📷 Фото' : '🎬 Видео')
+                };
+                cancelReply();
+            }
+            
+            let msgsRef;
+            if (currentChatType === 'private') {
+                msgsRef = collection(db, 'messages', currentChatId, 'msgs');
+            } else {
+                msgsRef = collection(db, 'groups', currentChatId, 'msgs');
+            }
+            await addDoc(msgsRef, msgData);
+            input.value = '';
+        }
+
+        // ========== ПОИСК ПОЛЬЗОВАТЕЛЕЙ ==========
+        async function findUsers() {
+            const searchText = document.getElementById('searchChatsInput').value.trim().toLowerCase();
+            if (!searchText) {
+                alert("Введите имя или ID для поиска");
+                return;
+            }
+            
+            const usersRef = collection(db, 'users');
+            const snap = await getDocs(usersRef);
+            const results = [];
+            
+            snap.forEach(docSnap => {
+                const data = docSnap.data();
+                const nameMatch = data.name.toLowerCase().includes(searchText);
+                const idMatch = data.sixDigitId && data.sixDigitId.includes(searchText);
+                if ((nameMatch || idMatch) && docSnap.id !== currentUser.id) {
+                    results.push({
+                        id: docSnap.id,
+                        name: data.name,
+                        sixDigitId: data.sixDigitId
+                    });
+                }
+            });
+            
+            const container = document.getElementById('searchResultsList');
+            const modal = document.getElementById('searchModal');
+            
+            if (results.length === 0) {
+                container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-secondary);">❌ Ничего не найдено</div>';
+            } else {
+                container.innerHTML = results.map(r => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px; border-bottom:1px solid var(--border);">
+                        <span>🧑 ${escapeHtml(r.name)} <span style="color:var(--accent);">#${r.sixDigitId}</span></span>
+                        <button class="send-request-btn" data-id="${r.id}" data-name="${escapeHtml(r.name)}" data-six="${r.sixDigitId}" style="background:var(--accent); border:none; padding:8px 16px; border-radius:20px; color:white; cursor:pointer;">➕ Добавить</button>
+                    </div>
+                `).join('');
+                
+                document.querySelectorAll('#searchResultsList .send-request-btn').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const targetId = btn.dataset.id;
+                        const targetName = btn.dataset.name;
+                        const targetSix = btn.dataset.six;
+                        await sendFriendRequest(targetId, targetName, targetSix);
+                        modal.style.display = 'none';
+                    });
+                });
+            }
+            modal.style.display = 'flex';
+        }
+
+        // ========== ОТКРЫТИЕ ЧАТА ==========
+        function openPrivateChat(chatId, otherName) {
+            currentChatId = chatId;
+            currentChatType = 'private';
+            currentGroupId = null;
+            document.getElementById('chatTitle').innerText = otherName;
+            document.getElementById('groupMembersPanel').style.display = 'none';
+            document.getElementById('groupActions').style.display = 'none';
+            document.getElementById('chatScreen').classList.add('open');
+            cancelReply();
+            loadMessages();
+        }
+
+        // ========== МАССОВОЕ УДАЛЕНИЕ ==========
+        async function deleteAllChats() {
+            if (!confirm("Удалить ВСЕ личные чаты? Все друзья будут удалены из списка.")) return;
+            
+            const userRef = doc(db, 'users', currentUser.id);
+            const userSnap = await getDoc(userRef);
+            const friends = userSnap.data().friends || [];
+            const batch = writeBatch(db);
+            
+            for (const friendId of friends) {
+                const sorted = [currentUser.id, friendId].sort();
+                const chatId = sorted.join('_');
+                const subCol = collection(db, 'messages', chatId, 'msgs');
+                const subSnap = await getDocs(subCol);
+                subSnap.forEach(msgDoc => batch.delete(msgDoc.ref));
+                batch.delete(doc(db, 'messages', chatId));
+                
+                const friendUserRef = doc(db, 'users', friendId);
+                await updateDoc(friendUserRef, { friends: arrayRemove(currentUser.id) });
+            }
+            await batch.commit();
+            await updateDoc(userRef, { friends: [] });
+        }
+
+        async function deleteAllGroups() {
+            if (!confirm("Выйти из ВСЕХ групп? Вы перестанете видеть сообщения в них.")) return;
+            
+            const groupsQuery = query(collection(db, 'groups'));
+            const groupsSnap = await getDocs(groupsQuery);
+            
+            for (const grpDoc of groupsSnap.docs) {
+                const memberRef = doc(db, 'groups', grpDoc.id, 'group_members', currentUser.id);
+                const memberSnap = await getDoc(memberRef);
+                if (memberSnap.exists()) {
+                    await deleteDoc(memberRef);
+                }
+            }
+            await loadAllGroups();
+        }
+
+        async function deleteAllMessages() {
+            if (!confirm("Удалить ВСЕ сообщения во ВСЕХ чатах? Отменить нельзя!")) return;
+            
+            const userRef = doc(db, 'users', currentUser.id);
+            const userSnap = await getDoc(userRef);
+            const friends = userSnap.data().friends || [];
+            const batch = writeBatch(db);
+            
+            for (const friendId of friends) {
+                const sorted = [currentUser.id, friendId].sort();
+                const chatId = sorted.join('_');
+                const subCol = collection(db, 'messages', chatId, 'msgs');
+                const subSnap = await getDocs(subCol);
+                subSnap.forEach(msgDoc => batch.delete(msgDoc.ref));
+            }
+            await batch.commit();
+        }
+
+        // ========== НАСТРОЙКА ОБРАБОТЧИКОВ ==========
+        // Контекстное меню чата
+        document.getElementById('renameContactMenuItem')?.addEventListener('click', () => {
+            if (selectedFriendId && selectedChatName) {
+                changeContactName(selectedFriendId, selectedChatName);
+                closeChatContextMenu();
+            }
+        });
+        
+        document.getElementById('deleteChatMenuItem')?.addEventListener('click', () => {
+            if (selectedChatId && selectedFriendId) {
+                deleteChat(selectedChatId, selectedFriendId);
+                closeChatContextMenu();
+            }
+        });
+        
+        document.getElementById('clearChatMessagesMenuItem')?.addEventListener('click', () => {
+            if (selectedChatId) {
+                clearChatMessages(selectedChatId);
+                closeChatContextMenu();
+            }
+        });
+        
+        // Контекстное меню сообщения
+        document.getElementById('replyToMessageMenuItem')?.addEventListener('click', async () => {
+            if (selectedMessageId) {
+                await replyToMessageById(selectedMessageId);
+                closeMessageContextMenu();
+            }
+        });
+        
+        document.getElementById('editMessageMenuItem')?.addEventListener('click', async () => {
+            if (selectedMessageId) {
+                const msgElement = document.querySelector(`.message[data-message-id="${selectedMessageId}"]`);
+                const oldText = msgElement?.dataset.messageText || '';
+                await editMessage(selectedMessageId, oldText);
+                closeMessageContextMenu();
+            }
+        });
+        
+        document.getElementById('deleteMessageMenuItem')?.addEventListener('click', () => {
+            if (selectedMessageId) {
+                deleteMessage(selectedMessageId);
+                closeMessageContextMenu();
+            }
+        });
+        
+        // Кнопки интерфейса
+        document.getElementById('changeAvatarBtn')?.addEventListener('click', () => {
+            document.getElementById('avatarInput').click();
+        });
+        
+        document.getElementById('avatarInput')?.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                updateAvatar(e.target.files[0]);
+            }
+        });
+        
+        document.getElementById('addMembersBtn')?.addEventListener('click', addMembersToGroup);
+        document.getElementById('deleteGroupBtn')?.addEventListener('click', deleteGroup);
+        document.getElementById('confirmAddMembersBtn')?.addEventListener('click', confirmAddMembers);
+        document.getElementById('cancelAddMembersBtn')?.addEventListener('click', () => {
+            document.getElementById('addMembersModal').classList.remove('open');
+        });
+        document.getElementById('cancelReplyBtn')?.addEventListener('click', cancelReply);
+        document.getElementById('imageModal')?.addEventListener('click', () => {
+            document.getElementById('imageModal').classList.remove('open');
+        });
+        document.getElementById('themeToggleBtn')?.addEventListener('click', toggleTheme);
+        
+        // Переключение вкладок
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab + 'Tab').classList.add('active');
+            });
+        });
+        
+        // Кнопки действий
+        document.getElementById('findUserBtn')?.addEventListener('click', findUsers);
+        document.getElementById('createGroupBtn')?.addEventListener('click', createGroup);
+        document.getElementById('editProfileNameBtn')?.addEventListener('click', changeProfileName);
+        document.getElementById('settingsDeleteAllChatsBtn')?.addEventListener('click', deleteAllChats);
+        document.getElementById('settingsDeleteAllGroupsBtn')?.addEventListener('click', deleteAllGroups);
+        document.getElementById('settingsDeleteAllMessagesBtn')?.addEventListener('click', deleteAllMessages);
+        
+        document.getElementById('settingsLogoutBtn')?.addEventListener('click', async () => {
+            if (confirm("Выйти из аккаунта?")) {
+                if (unsubMessages) unsubMessages();
+                if (unsubFriends) unsubFriends();
+                await signOut(auth);
+                currentUser = null;
+                document.getElementById('loginOverlay').style.display = 'flex';
+                document.getElementById('chatScreen').classList.remove('open');
+            }
+        });
+        
+        document.getElementById('closeSearchModal')?.addEventListener('click', () => {
+            document.getElementById('searchModal').style.display = 'none';
+        });
+        
+        document.getElementById('chatBackBtn')?.addEventListener('click', () => {
+            document.getElementById('chatScreen').classList.remove('open');
+            if (unsubMessages) unsubMessages();
+            cancelReply();
+        });
+        
+        document.getElementById('loginBtn').onclick = handleLogin;
+        document.getElementById('sendMsgBtn').onclick = sendMessage;
+        document.getElementById('attachBtn').onclick = () => {
+            document.getElementById('fileInput').click();
+        };
+        document.getElementById('messageInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+        
+        // Инициализация темы
+        initTheme();
+        
+        // Проверка авторизации
+        onAuthStateChanged(auth, (user) => {
+            if (user && !currentUser) {
+                getDoc(doc(db, 'users', user.uid)).then(docSnap => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        currentUser = {
+                            id: user.uid,
+                            name: data.name,
+                            sixDigitId: data.sixDigitId,
+                            avatar: data.avatar
+                        };
+                        customNames = data.customNames || {};
+                        
+                        if (data.avatar) {
+                            const preview = document.getElementById('profileAvatarPreview');
+                            preview.style.backgroundImage = `url(${data.avatar})`;
+                            preview.style.backgroundSize = 'cover';
+                            preview.innerText = '';
+                        }
+                        
+                        document.getElementById('settingsUserName').innerText = currentUser.name;
+                        document.getElementById('settingsUserId').innerText = currentUser.sixDigitId;
+                        document.getElementById('loginOverlay').style.display = 'none';
+                        
+                        listenFriendRequests();
+                        listenFriendsList();
+                        loadAllGroups();
+                    } else {
+                        document.getElementById('loginOverlay').style.display = 'flex';
+                    }
+                });
+            } else if (!user) {
+                document.getElementById('loginOverlay').style.display = 'flex';
+            }
+        });
+    </script>
+</body>
+</html>ТИ 
